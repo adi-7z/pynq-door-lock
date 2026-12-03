@@ -1,3 +1,6 @@
+<img width="492" height="667" alt="image" src="https://github.com/user-attachments/assets/6bb296ae-d559-4576-9e6e-91358b4ba5a7" />
+
+
 # Door Lock
 
 A Windows smart-lock prototype that verifies a saved profile using a PIN and the user's voice. Four on-screen buttons simulate the PYNQ-Z2 controls. FPGA integration is planned.
