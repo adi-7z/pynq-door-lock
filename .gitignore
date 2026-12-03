@@ -8,3 +8,4 @@ voice/WinUI/obj/
 *.db*
 *.wav
 voice/models/*.onnx
+voice/models/vosk-model-*/

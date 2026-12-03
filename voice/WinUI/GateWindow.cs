@@ -37,6 +37,7 @@ public sealed class GateWindow : Window
 	private string? microphone;
 
 	private bool busy;
+    private System.Collections.Generic.Dictionary<string,string> prompts = new();
 
 	public GateWindow()
 	{
@@ -65,7 +66,7 @@ public sealed class GateWindow : Window
 	private void Screen(string title)
 	{
 		var scale = panel.XamlRoot?.RasterizationScale ?? 1;
-        int height = title switch { "Profiles" => Math.Min(410, 150 + 42 * names.Length), "Unlocked" => 160, "New profile" => 525, _ => 475 };
+        int height = title switch { "Profiles" => Math.Min(410, 150 + 42 * names.Length), "Unlocked" => 160, "New profile" => 650, _ => 475 };
         AppWindow.ResizeClient(new SizeInt32((int)Math.Ceiling(360 * scale), (int)Math.Ceiling(height * scale)));
         panel.Children.Clear();
 		panel.Children.Add(new TextBlock
@@ -105,7 +106,8 @@ public sealed class GateWindow : Window
 			{
 				action = "list"
 			});
-			names = jsonElement.GetProperty("names").Deserialize<string[]>();
+			prompts = jsonElement.GetProperty("prompts").Deserialize<System.Collections.Generic.Dictionary<string,string>>()!;
+            names = jsonElement.GetProperty("names").Deserialize<string[]>();
 			devices = jsonElement.GetProperty("devices").Deserialize<string[]>();
 			AppWindow.ResizeClient(new SizeInt32((int)(360 * panel.XamlRoot.RasterizationScale), (int)(Math.Min(410,150+42*names.Length)*panel.XamlRoot.RasterizationScale))); var heading = panel.Children[0];
             panel.Children.RemoveAt(0);
@@ -201,6 +203,19 @@ public sealed class GateWindow : Window
             int col=1;
             foreach (var control in new[]{up,down,remove}) { Grid.SetColumn(control,col++); row.Children.Add(control); }
             panel.Children.Add(row);
+            panel.Children.Add(Button("Edit spoken answer", async () =>
+            {
+                var prompt = new TextBox { Header="Prompt", MaxLength=100, Text=prompts.GetValueOrDefault(profile,"") };
+                var answer = new TextBox { Header="New spoken answer", MaxLength=100 };
+                var fields = new StackPanel { Spacing=8 };
+                fields.Children.Add(prompt); fields.Children.Add(answer);
+                var dialog = new ContentDialog { Title=profile, Content=fields, XamlRoot=panel.XamlRoot,
+                    PrimaryButtonText="Save answer", CloseButtonText="Cancel" };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                try { await Request(new {action="challenge",name=profile,prompt=prompt.Text,answer=answer.Text});
+                    prompts[profile]=prompt.Text.Trim(); status.Text="Spoken answer saved."; }
+                catch(Exception ex) { status.Text=ex.Message; }
+            }));
         }
         panel.Children.Add(Button("Save changes", async () =>
         {
@@ -223,11 +238,14 @@ public sealed class GateWindow : Window
 			Header = "Profile name",
 			MaxLength = 48
 		};
-		if (create)
+		var prompt = new TextBox { Header="Security question", MaxLength=100 };
+        var answer = new TextBox { Header="Spoken answer", MaxLength=100 };
+        if (create)
 		{
-			panel.Children.Add(name);
+			panel.Children.Add(name); panel.Children.Add(prompt); panel.Children.Add(answer);
 		}
-		panel.Children.Add(new TextBlock { Text = create ? "Choose PIN" : "PIN" });
+		if (!create) panel.Children.Add(new TextBlock { Text=prompts.GetValueOrDefault(selected!, "Set a spoken answer in Edit."), TextWrapping=TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = create ? "Choose PIN" : "PIN" });
         var display = new Grid();
         var pin = new PasswordBox { MaxLength = 8, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             PasswordRevealMode = PasswordRevealMode.Hidden };
@@ -274,7 +292,9 @@ public sealed class GateWindow : Window
 		{
 			Validate();
 		};
-		name.TextChanged += delegate
+		prompt.TextChanged += (_,_) => Validate();
+        answer.TextChanged += (_,_) => Validate();
+        name.TextChanged += delegate
 		{
 			Validate();
 		};
@@ -306,7 +326,7 @@ public sealed class GateWindow : Window
 					action = (create ? "create" : "login"),
 					name = profileName,
 					pin = pin.Password,
-					device = microphone
+					prompt = prompt.Text, answer = answer.Text, device = microphone
 				}, delegate(double level)
 				{
 					meter.Value = Math.Clamp(level + 80.0, 0.0, 80.0);
@@ -353,7 +373,7 @@ public sealed class GateWindow : Window
 		};
 		void Validate()
 		{
-			submit.IsEnabled = !busy && mic.SelectedItem != null && (!create || name.Text.Trim().Length > 0) && pin.Password.Length is >= 1 and <= 8 && pin.Password.All((char ch) => ch >= '0' && ch <= '3');
+			submit.IsEnabled = !busy && mic.SelectedItem != null && (!create || (name.Text.Trim().Length > 0 && prompt.Text.Trim().Length > 0 && answer.Text.Trim().Length > 0)) && pin.Password.Length is >= 1 and <= 8 && pin.Password.All((char ch) => ch >= '0' && ch <= '3');
 		}
 	}
 
