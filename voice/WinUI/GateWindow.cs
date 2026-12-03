@@ -359,7 +359,8 @@ public sealed class GateWindow : Window
 
 	private async Task<JsonElement> Request(object request, Action<double>? meter = null)
 	{
-		DirectoryInfo directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);
+		var bundled = Path.Combine(AppContext.BaseDirectory, "engine", "python.exe");
+        DirectoryInfo directoryInfo = new DirectoryInfo(File.Exists(bundled) ? Path.GetDirectoryName(bundled)! : AppContext.BaseDirectory);
 		while (directoryInfo != null && !File.Exists(Path.Combine(directoryInfo.FullName, "profiles.py")))
 		{
 			directoryInfo = directoryInfo.Parent;
@@ -368,7 +369,7 @@ public sealed class GateWindow : Window
 		{
 			throw new IOException("Voice engine missing.");
 		}
-		ProcessStartInfo processStartInfo = new ProcessStartInfo(Path.Combine(directoryInfo.Parent.FullName, ".venv", "Scripts", "python.exe"))
+		ProcessStartInfo processStartInfo = new ProcessStartInfo(File.Exists(bundled) ? bundled : Path.Combine(directoryInfo.Parent.FullName, ".venv", "Scripts", "python.exe"))
 		{
 			WorkingDirectory = directoryInfo.FullName,
 			UseShellExecute = false,
