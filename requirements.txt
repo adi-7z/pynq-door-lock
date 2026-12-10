@@ -1,2 +1,5 @@
-deepface==0.0.105
-pyserial==3.5
+numpy==2.4.6
+sherpa-onnx==2.0.3
+streamlit==1.68.0
+vosk==0.3.45
+webrtcvad-wheels==2.0.14.post1

@@ -1,0 +1,19 @@
+# Arm feasibility
+
+The PYNQ-Z2 has a 32-bit dual-core Cortex-A9 and 512 MB of DDR3 shared with Linux and the rest of the system. The full laptop environment has Windows binaries and its pinned Python packages need separate ARMv7 compatibility checks. The optional route is a small native program on the board, with the browser and presentation app remaining on the laptop. [TUL board specifications](https://www.tul.com.tw/images/PYNQ-Z2_PA_v2_pp_20201209_STD.pdf)
+
+| Component | Role and board feasibility |
+| --- | --- |
+| CAM++ (~28 MiB ONNX) | Required for speaker identity. First candidate for an ARMv7 prototype. The file size covers stored weights, and the runtime also needs memory for activations, loading the model and audio processing. sherpa-onnx documents ARM32 hard-float deployment and has a native speaker embedding API. Check that the specific binary supports the lab image’s glibc and Cortex-A9 instruction set. |
+| Vosk Small English (~40 MB download) | Used for phrase matching. Vosk documents Raspberry Pi support and estimates about 300 MB runtime memory for a typical small model. An ARMv7 runtime may be viable on its own, but Linux plus Vosk and CAM++ leave limited headroom on 512 MB. Confirm an armhf runtime compatible with the image and measure. |
+| Whisper Base English INT8 (~153 MiB for the two ONNX files) | Provides a second phrase recognizer. Already quantized in this app. Encoder and decoder weights, activation buffers and decoding add to peak memory and CPU time. Running it alongside Vosk and CAM++ on this board is a poor demo candidate. |
+
+[sherpa-onnx ARM deployment](https://github.com/k2-fsa/sherpa/blob/master/docs/source/onnx/install/arm-embedded-linux.rst) · [Native speaker API](https://k2-fsa.github.io/sherpa/onnx/c-api/html/) · [Vosk installation](https://alphacephei.com/vosk/install) · [Vosk model sizes and RAM](https://alphacephei.com/vosk/models)
+
+For **speaker-only** verification, CAM++ is the only required model. A standalone Python script can read a 16 kHz mono WAV, preserve the current gain and speech checks, run CAM++ and compare its normalized embedding to the stored reference at the existing 0.50 cutoff. This is practical to try if compatible ARMv7 wheels are available for the board’s Python. The sherpa-onnx armhf native library and C API are the fallback for runtime packaging. To preserve current phrase behavior, retain both phrase models on the laptop until the board implementation has been measured and checked against the same recordings.
+
+The pinned sherpa-onnx 2.0.3 release lists ARMv7 Python wheels tagged `manylinux_2_35_armv7l`, which require glibc 2.35 or later. Vosk 0.3.45 lists a `linux_armv7l` wheel. Check `uname -m`, `ldd --version` and `python3 --version` on the lab image before installing either. [sherpa-onnx wheel files](https://pypi.org/project/sherpa-onnx/2.0.3/#files) · [Vosk wheel files](https://pypi.org/project/vosk/0.3.45/#files)
+
+INT8 CAM++ can reduce weight storage and memory traffic. Cortex-A9 predates newer Arm INT8 dot-product instructions, so a speedup depends on the runtime kernels. Measure peak RSS, cold load and latency for five seconds of audio with one and two threads on the actual image. Compare scores on matching and mismatched speakers before switching models or reusing the existing cutoff. These measurements remain open.
+
+For eventual Arm integration, a **dual-channel AXI GPIO** block is enough. Arm polls `voice_ready` and `pin_verified` on the PL-to-Arm channel, then writes `voice_verified`, `voice_valid` and optionally `auth_reset` on the Arm-to-PL channel. Hold valid low until ready goes high for the current attempt, set the result, then assert valid. Hold the result until ready goes low. Use a common clock or synchronize the handshake when crossing clock domains. This would run inference on the Cortex-A9 CPU. Implementing inference in the FPGA fabric would require a separate hardware datapath and model port.

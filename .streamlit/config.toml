@@ -1,0 +1,10 @@
+[theme]
+base = "dark"
+backgroundColor = "#101112"
+secondaryBackgroundColor = "#202224"
+textColor = "#F1F2F3"
+primaryColor = "#94BBDD"
+baseRadius = "0.2rem"
+buttonRadius = "0.2rem"
+borderColor = "#414447"
+showWidgetBorder = true
