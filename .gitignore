@@ -22,3 +22,5 @@ fpga/build/
 vivado*.jou
 vivado*.log
 *.vvp
+*vcd
+sim
