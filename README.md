@@ -9,18 +9,18 @@ The web demo checks a virtual PIN and verifies the speaker and enrolled phrase. 
 
 On the project laptop, double-click **Launch Door Lock.bat**. It opens [the local app](http://127.0.0.1:8517) and prints the ngrok HTTPS link. Keep the window open during the demo. Press Enter there when finished.
 
-On another computer, use Python 3.11, install `requirements.txt`, and place the [CAM++ speaker model](https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx), extracted [Vosk English model](https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip), and extracted [Whisper base.en model](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.en.tar.bz2) in `voice/models/`. Run these commands in separate terminals after configuring ngrok with your account:
+On Windows, install 64-bit Python 3.11. Create `voice/models/` and place the [CAM++ speaker model](https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx), extracted [Vosk English model](https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip), and extracted [Whisper base.en model](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.en.tar.bz2) in `voice/models/`. From the project root in PowerShell:
 
 ```powershell
-python -m streamlit run voice/web_app.py --server.address 127.0.0.1 --server.port 8517
-ngrok http 8517 --inspect=false
+py -3.11 -m pip install -r requirements.txt
+py -3.11 -m streamlit run voice/web_app.py --server.address 127.0.0.1 --server.port 8517
 ```
 
-Local profiles and the admin password hash live in `%LOCALAPPDATA%\PBLVoiceGateWeb`.
+Open [the app](http://127.0.0.1:8517). Choose **New profile** to enroll or **Edit** to manage profiles. The default admin password is **1234** and initializes automatically. For optional remote access, run `ngrok http 8517 --inspect=false` in a second terminal with ngrok configured.
 
 ## Program and demo in Vivado
 
-1. In Vivado’s Tcl Console, run `source {C:/path/to/PBL/fpga/build.tcl}` with your project path. It selects the PYNQ-Z2 device (`xc7z020clg400-1`) and builds the bitstream. Reopen the generated project through **File → Open Project** and select `fpga/build/door_lock.xpr`. For simulation, choose **Run Behavioral Simulation** with `tb_pin_lock` as the simulation top.
+1. In Vivado’s Tcl Console, run `source {C:/path/to/PBL/fpga/build.tcl}` with your project path. It selects the PYNQ-Z2 device (`xc7z020clg400-1`) and builds the bitstream. Reopen the generated project through **File → Open Project** and select `fpga/build/door_lock.xpr`. For simulation, choose **Run Behavioral Simulation** with `tb_pin_lock` as the simulation top. Enter `run all` in the Tcl Console and look for `PASS`.
 2. Connect the powered board’s **PROG-UART** port with a USB data cable. Go to **Hardware Manager → Open Target → Auto Connect → Program Device**. Load `pynq_z2_top.bit` and `debug_nets.ltx` from `fpga/build/door_lock.runs/impl_1/`. In the VIO dashboard, add all probes.
 3. Run `source {C:/path/to/PBL/fpga/vio_demo.tcl}` in the Tcl Console. Run the following commands in order:
 

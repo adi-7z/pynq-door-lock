@@ -74,7 +74,9 @@ def authenticate(password):
             return "Try again in one minute."
         path = gate.path.parent / "admin.hash"
         if not path.is_file():
-            return "Administrator access is unavailable."
+            salt = os.urandom(16)
+            digest = hashlib.pbkdf2_hmac("sha256", b"1234", salt, 310000)
+            path.write_bytes(salt.hex().encode() + b":" + digest.hex().encode())
         salt, digest = path.read_bytes().split(b":")
         actual = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt.decode()), 310000)
         if not hmac.compare_digest(actual.hex().encode(), digest):
