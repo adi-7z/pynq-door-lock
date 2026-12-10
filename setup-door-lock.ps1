@@ -59,10 +59,10 @@ try {
     Install-ArchiveModel $whisper "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$whisper.tar.bz2" @('base.en-encoder.int8.onnx','base.en-decoder.int8.onnx','base.en-tokens.txt')
 
     $ngrokDir = "$env:LOCALAPPDATA\ngrok"
-    if (!(Test-Path "$ngrokDir\ngrok.exe") -and (Read-Host 'Install optional ngrok for sharing? [y/N]') -eq 'y') {
+    if (!(Test-Path "$ngrokDir\ngrok.exe") -and (Read-Host 'Set up an ngrok share link? [y/N]') -eq 'y') {
         Fetch 'https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip' "$stage\ngrok.zip"
         Expand-Archive "$stage\ngrok.zip" -DestinationPath $ngrokDir -Force
-        $token = Read-Host 'Your ngrok authtoken (Enter to skip)' -AsSecureString
+        $token = Read-Host 'ngrok authtoken (Enter to skip)' -AsSecureString
         if ($token.Length) {
             $credential = New-Object System.Management.Automation.PSCredential('ngrok', $token)
             & "$ngrokDir\ngrok.exe" config add-authtoken $credential.GetNetworkCredential().Password
