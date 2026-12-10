@@ -21,8 +21,8 @@ module pin_lock #(
     localparam integer ERROR_TICKS = (CLOCK_HZ / 1000) * ERROR_MS;
     localparam integer SUCCESS_TICKS = (CLOCK_HZ / 1000) * SUCCESS_MS;
 
-    localparam [2:0] IDLE = 0, ENTER_PIN = 1, ERROR_ON = 2,
-                     ERROR_OFF = 3, PIN_ACCEPTED = 4, WAIT_VOICE = 5,
+    localparam [2:0] IDLE = 0, ENTER_PIN = 1, WRONG_PIN = 2,
+                     PIN_ACCEPTED = 4, WAIT_VOICE = 5,
                      UNLOCKED = 6;
 
     // Initial values are supported by FPGA synthesis and set the power-up state.
@@ -31,14 +31,14 @@ module pin_lock #(
     integer digit_count = 0;
     reg [4*PIN_DIGITS-1:0] entered_pin = 0;
     reg invalid_attempt = 0;
-    reg [1:0] completed_pulses = 0;
+    reg [2:0] flash_phase = 0;
     reg enter_previous = 0;
     reg voice_armed = 0;
 
     assign pin_verified = state == PIN_ACCEPTED || state == WAIT_VOICE || state == UNLOCKED;
     assign voice_ready = state == WAIT_VOICE && voice_armed;
     assign unlock = state == UNLOCKED;
-    assign led = (state == ERROR_ON || state == PIN_ACCEPTED) ? 4'b1111 : 4'b0000;
+    assign led = ((state == WRONG_PIN && !flash_phase[0]) || state == PIN_ACCEPTED) ? 4'b1111 : 4'b0000;
 
     // Inputs are synchronous to clk. Hold requested levels across a clock edge.
     always @(posedge clk) begin
@@ -49,7 +49,7 @@ module pin_lock #(
             digit_count <= 0;
             entered_pin <= 0;
             invalid_attempt <= 0;
-            completed_pulses <= 0;
+            flash_phase <= 0;
             voice_armed <= 0;
         end else begin
             case (state)
@@ -64,12 +64,12 @@ module pin_lock #(
                     // The timeout closes this attempt, even if enter rises on that edge.
                     if (ticks == ENTRY_TICKS - 1) begin
                         ticks <= 0;
-                        completed_pulses <= 0;
+                        flash_phase <= 0;
                         voice_armed <= 0;
                         if (!invalid_attempt && digit_count == PIN_DIGITS && entered_pin == PIN_CODE)
                             state <= PIN_ACCEPTED;
                         else
-                            state <= ERROR_ON;
+                            state <= WRONG_PIN;
                     end else if (enter && !enter_previous) begin
                         ticks <= 0;
                         entered_pin <= {entered_pin[4*PIN_DIGITS-5:0], digit};
@@ -81,18 +81,13 @@ module pin_lock #(
                         ticks <= ticks + 1;
                     end
                 end
-                ERROR_ON: if (ticks == ERROR_TICKS - 1) begin
+                // Six 300 ms phases alternate ON (even) and OFF (odd).
+                WRONG_PIN: if (ticks == ERROR_TICKS - 1) begin
                     ticks <= 0;
-                    state <= ERROR_OFF;
-                end else ticks <= ticks + 1;
-                ERROR_OFF: if (ticks == ERROR_TICKS - 1) begin
-                    ticks <= 0;
-                    if (completed_pulses == 2)
+                    if (flash_phase == 5)
                         state <= IDLE;
-                    else begin
-                        completed_pulses <= completed_pulses + 1'b1;
-                        state <= ERROR_ON;
-                    end
+                    else
+                        flash_phase <= flash_phase + 1'b1;
                 end else ticks <= ticks + 1;
                 PIN_ACCEPTED: if (ticks == SUCCESS_TICKS - 1) begin
                     ticks <= 0;
