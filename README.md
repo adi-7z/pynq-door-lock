@@ -7,16 +7,9 @@ The web demo checks a virtual PIN and verifies the speaker and enrolled phrase. 
 
 ## Software setup and ngrok
 
-On the project laptop, double-click **Launch Door Lock.bat**. It opens [the local app](http://127.0.0.1:8517) and prints the ngrok HTTPS link. Keep the window open during the demo. Press Enter there when finished.
+On a 64-bit Windows 10/11 laptop, extract the project ZIP and double-click **Setup Door Lock.bat** with internet access. It installs Python and the voice models, then opens the app. Choose ngrok during setup and enter your own authtoken if you want a public link. On later runs use **Launch Door Lock.bat**. Keep its window open during the demo.
 
-On Windows, install 64-bit Python 3.11. Create `voice/models/` and place the [CAM++ speaker model](https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx), extracted [Vosk English model](https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip), and extracted [Whisper base.en model](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.en.tar.bz2) in `voice/models/`. From the project root in PowerShell:
-
-```powershell
-py -3.11 -m pip install -r requirements.txt
-py -3.11 -m streamlit run voice/web_app.py --server.address 127.0.0.1 --server.port 8517
-```
-
-Open [the app](http://127.0.0.1:8517). Choose **New profile** to enroll or **Edit** to manage profiles. The default admin password is **1234** and initializes automatically. For optional remote access, run `ngrok http 8517 --inspect=false` in a second terminal with ngrok configured.
+Choose **New profile** to enroll. Use **Edit** with the default admin password **1234** to manage profiles.
 
 ## Program and demo in Vivado
 
