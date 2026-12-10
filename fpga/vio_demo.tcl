@@ -16,14 +16,13 @@ proc lock_drive {name value} {
     commit_hw_vio $probe
 }
 
-proc lock_pin {sequence} {
-    if {![regexp {^[0-3]+$} $sequence]} {error "Use only digits 0 through 3"}
-    lock_drive enter 0
-    foreach digit [split $sequence {}] {
-        lock_drive digit $digit
-        lock_drive enter 1
-        after 100
-        lock_drive enter 0
-        after 100
-    }
+proc lock_voice {verified} {
+    if {$verified ni {0 1}} {error "Use 1 for pass or 0 for fail"}
+    # VIO hardware probes are named probe_out0/1 (verified/valid respectively).
+    lock_drive probe_out1 0
+    after 100
+    lock_drive probe_out0 $verified
+    lock_drive probe_out1 1
+    after 100
+    lock_drive probe_out1 0
 }

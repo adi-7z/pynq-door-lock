@@ -9,16 +9,13 @@ set_property top tb_pin_lock [get_filesets sim_1]
 create_ip -name vio -vendor xilinx.com -library ip -module_name vio_lock
 set_property -dict {
     CONFIG.C_NUM_PROBE_IN 4
-    CONFIG.C_NUM_PROBE_OUT 5
+    CONFIG.C_NUM_PROBE_OUT 2
     CONFIG.C_PROBE_IN0_WIDTH 1
     CONFIG.C_PROBE_IN1_WIDTH 1
     CONFIG.C_PROBE_IN2_WIDTH 1
     CONFIG.C_PROBE_IN3_WIDTH 4
-    CONFIG.C_PROBE_OUT0_WIDTH 2
+    CONFIG.C_PROBE_OUT0_WIDTH 1
     CONFIG.C_PROBE_OUT1_WIDTH 1
-    CONFIG.C_PROBE_OUT2_WIDTH 1
-    CONFIG.C_PROBE_OUT3_WIDTH 1
-    CONFIG.C_PROBE_OUT4_WIDTH 1
 } [get_ips vio_lock]
 generate_target all [get_ips vio_lock]
 launch_runs synth_1 -jobs 2

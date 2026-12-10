@@ -79,6 +79,8 @@ module tb_pin_lock;
     endtask
 
     initial begin
+        $dumpfile("tb_pin_lock.vcd");
+        $dumpvars(0, tb_pin_lock);
         cycles(1); reset_lock();
         correct_pin(); wait_for_decision(); correct_feedback();
         if (!voice_ready) $fatal(1, "Missing voice ready");
