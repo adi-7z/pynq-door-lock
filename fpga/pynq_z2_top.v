@@ -1,5 +1,5 @@
 module pynq_z2_top(input wire clk, output wire [3:0] led);
-    wire [3:0] digit;
+    wire [1:0] digit;
     wire enter, auth_reset, voice_verified, voice_valid;
     wire pin_verified, unlock, voice_ready;
 

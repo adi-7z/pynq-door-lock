@@ -1,6 +1,6 @@
 # PYNQ-Z2 Door Lock
 
-ADDC lab project. The Verilog FSM checks a four-digit PIN and drives the board LEDs. The laptop app checks a PIN and a saved voice phrase. For the board demo, VIO supplies the voice result.
+ADDC lab project. The Verilog FSM checks a four-digit PIN using digits 0–3 and drives the board LEDs. The laptop app checks a PIN and a saved voice phrase. For the board demo, VIO supplies the voice result.
 
 ## Laptop demo
 

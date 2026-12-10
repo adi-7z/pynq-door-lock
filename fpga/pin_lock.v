@@ -1,6 +1,6 @@
 module pin_lock #(
     parameter integer PIN_DIGITS = 4,
-    parameter [4*PIN_DIGITS-1:0] PIN_CODE = 16'h0122, // One decimal digit per nibble
+    parameter [2*PIN_DIGITS-1:0] PIN_CODE = 8'b00_01_10_10, // 0, 1, 2, 2
     parameter integer CLOCK_HZ = 125_000_000,         // Multiple of 1000
     parameter integer ENTRY_MS = 1500,
     parameter integer ERROR_MS = 300,
@@ -8,7 +8,7 @@ module pin_lock #(
 ) (
     input wire clk,
     input wire auth_reset,
-    input wire [3:0] digit,
+    input wire [1:0] digit,
     input wire enter,
     input wire voice_verified,
     input wire voice_valid,
@@ -29,8 +29,8 @@ module pin_lock #(
     reg [2:0] state = IDLE;
     reg [31:0] ticks = 0;
     integer digit_count = 0;
-    reg [4*PIN_DIGITS-1:0] entered_pin = 0;
-    reg invalid_attempt = 0;
+    reg [2*PIN_DIGITS-1:0] entered_pin = 0;
+    reg too_many_digits = 0;
     reg [2:0] flash_phase = 0;
     reg enter_previous = 0;
     reg voice_armed = 0;
@@ -48,15 +48,15 @@ module pin_lock #(
             ticks <= 0;
             digit_count <= 0;
             entered_pin <= 0;
-            invalid_attempt <= 0;
+            too_many_digits <= 0;
             flash_phase <= 0;
             voice_armed <= 0;
         end else begin
             case (state)
                 IDLE: if (enter && !enter_previous) begin
-                    entered_pin <= {{(4*PIN_DIGITS-4){1'b0}}, digit};
+                    entered_pin <= digit;
                     digit_count <= 1;
-                    invalid_attempt <= digit > 9;
+                    too_many_digits <= 0;
                     ticks <= 0;
                     state <= ENTER_PIN;
                 end
@@ -66,17 +66,17 @@ module pin_lock #(
                         ticks <= 0;
                         flash_phase <= 0;
                         voice_armed <= 0;
-                        if (!invalid_attempt && digit_count == PIN_DIGITS && entered_pin == PIN_CODE)
+                        if (!too_many_digits && digit_count == PIN_DIGITS && entered_pin == PIN_CODE)
                             state <= PIN_ACCEPTED;
                         else
                             state <= WRONG_PIN;
                     end else if (enter && !enter_previous) begin
                         ticks <= 0;
-                        entered_pin <= {entered_pin[4*PIN_DIGITS-5:0], digit};
+                        entered_pin <= {entered_pin[2*PIN_DIGITS-3:0], digit};
                         if (digit_count < PIN_DIGITS)
                             digit_count <= digit_count + 1;
-                        if (digit_count == PIN_DIGITS || digit > 9)
-                            invalid_attempt <= 1;
+                        if (digit_count == PIN_DIGITS)
+                            too_many_digits <= 1;
                     end else begin
                         ticks <= ticks + 1;
                     end

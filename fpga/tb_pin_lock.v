@@ -3,7 +3,7 @@ module tb_pin_lock;
     localparam ENTRY = 15, PULSE = 3, SUCCESS = 10;
     reg clk = 0;
     reg auth_reset = 0, enter = 0, voice_verified = 0, voice_valid = 0;
-    reg [3:0] digit = 0;
+    reg [1:0] digit = 0;
     wire pin_verified, voice_ready, unlock;
     wire [3:0] led;
     always #5 clk = ~clk;
@@ -24,7 +24,7 @@ module tb_pin_lock;
         end
     endtask
     task submit;
-        input [3:0] value;
+        input [1:0] value;
         input integer hold_cycles;
         begin
             digit = value; enter = 1; cycles(hold_cycles);
@@ -96,12 +96,11 @@ module tb_pin_lock;
         if (unlock || pin_verified) $fatal(1, "Rejected voice did not clear PIN");
 
         voice_verified = 1;
-        submit(0,1); submit(1,1); submit(2,1); submit(9,1);
+        submit(0,1); submit(1,1); submit(2,1); submit(3,1);
         wait_for_decision(); wrong_feedback(); voice_valid = 0;
-        submit(0,1); submit(1,1); wait_for_decision(); wrong_feedback();
+        submit(1,1); submit(2,1); submit(2,1); wait_for_decision(); wrong_feedback(); // Missing leading zero
         correct_pin(); submit(0,1); wait_for_decision(); wrong_feedback();
-        submit(10,1); correct_pin(); wait_for_decision(); wrong_feedback();
-        submit(0,1); submit(1,1); submit(10,1); submit(2,1);
+        submit(3,1); correct_pin(); // The last four digits match, but the attempt is too long.
         wait_for_decision(); wrong_feedback();
         submit(0,1); submit(1,1); reset_lock(); cycles(ENTRY+2);
         if (led !== 0 || pin_verified || unlock) $fatal(1, "Reset did not cancel partial PIN");

@@ -17,7 +17,7 @@ proc lock_drive {name value} {
 }
 
 proc lock_pin {sequence} {
-    if {![regexp {^[0-9]+$} $sequence]} {error "Enter decimal digits as a string"}
+    if {![regexp {^[0-3]+$} $sequence]} {error "Use only digits 0 through 3"}
     lock_drive enter 0
     foreach digit [split $sequence {}] {
         lock_drive digit $digit
