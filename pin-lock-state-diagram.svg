@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="PIN lock state diagram">
+<defs>
+  <marker id="arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="9" markerHeight="9" orient="auto"><path d="M1 1L11 6L1 11" fill="none" stroke="#a9bfd1" stroke-width="1.7"/></marker>
+  <style>
+    text{font-family:'Segoe UI',Arial,sans-serif;fill:#f0f5f9}
+    .state{font-family:Consolas,monospace;font-weight:700;font-size:33px;text-anchor:middle}
+    .detail{font-size:23px;text-anchor:middle;fill:#c4d2e0}
+    .edge{fill:none;stroke:#a9bfd1;stroke-width:3;stroke-linejoin:round;marker-end:url(#arrow)}
+    .label{font-size:22px;text-anchor:middle;fill:#dce8f2}
+  </style>
+</defs>
+<rect width="1600" height="900" fill="#101821"/>
+<text x="85" y="104" font-size="60" font-weight="700">PIN lock state machine</text>
+<text x="88" y="151" font-size="25" fill="#c4d2e0">PYNQ-Z2  /  PIN entry and voice verification</text>
+<path d="M88 178H1512" stroke="#364a5d" stroke-width="2"/>
+
+<g stroke-width="2.5">
+  <rect x="115" y="280" width="300" height="128" rx="14" fill="#1a2937" stroke="#7b9bb7"/>
+  <rect x="650" y="280" width="300" height="128" rx="14" fill="#152e47" stroke="#65aafa"/>
+  <rect x="1185" y="280" width="300" height="128" rx="14" fill="#152e47" stroke="#65aafa"/>
+  <rect x="115" y="590" width="300" height="128" rx="14" fill="#382629" stroke="#e59089"/>
+  <rect x="650" y="590" width="300" height="128" rx="14" fill="#173329" stroke="#6ecea0"/>
+  <rect x="1185" y="590" width="300" height="128" rx="14" fill="#152e47" stroke="#65aafa"/>
+</g>
+<g class="state">
+  <text x="265" y="333">IDLE</text><text x="800" y="333">ENTER_PIN</text><text x="1335" y="333">PIN_ACCEPTED</text>
+  <text x="265" y="643">WRONG_PIN</text><text x="800" y="643">UNLOCKED</text><text x="1335" y="643">WAIT_VOICE</text>
+</g>
+<g class="detail">
+  <text x="265" y="371">Wait for the first digit</text>
+  <text x="800" y="371">New digit restarts timer</text>
+  <text x="1335" y="371">All LEDs on for 1 s</text>
+  <text x="265" y="681">Three flashes</text>
+  <text x="800" y="681">unlock = 1</text>
+  <text x="1335" y="681">Wait for a fresh result</text>
+</g>
+<g class="edge">
+  <path d="M415 344H650"/>
+  <path d="M950 344H1185"/>
+  <path d="M800 408V495H352V590"/>
+  <path d="M201 590V408"/>
+  <path d="M1335 408V590"/>
+  <path d="M1185 654H950"/>
+  <path d="M1335 718V774H62V344H115"/>
+</g>
+<g class="label">
+  <text x="533" y="326">First digit</text>
+  <text x="1067" y="302">1.5 s idle</text><text x="1067" y="326">Correct PIN</text>
+  <text x="567" y="470">1.5 s idle / Wrong PIN</text>
+  <text x="201" y="537" text-anchor="middle" transform="translate(-22 0) rotate(-90 201 537)">Flashes end</text>
+  <text x="1414" y="506">After 1 s</text>
+  <text x="1067" y="635">Voice passes</text>
+  <text x="800" y="807">Voice fails</text>
+</g>
+<text x="88" y="867" font-size="23" fill="#c4d2e0">Reset from any state returns to IDLE.</text>
+</svg>

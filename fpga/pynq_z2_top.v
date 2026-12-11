@@ -3,7 +3,7 @@ module pynq_z2_top(
     input wire [3:0] btn,
     output wire [3:0] led
 );
-    // BTN0..BTN3 enter digits 0..3. The all-buttons chord resets the lock.
+    // BTN0..BTN3 entr digits 0..3. The all-buttons chord resets the lock.
     // PYNQ-Z2 buttons are active-high. Synchronize and debounce them before use.
     localparam integer DEBOUNCE_TICKS = 1_250_000; // 10 ms at 125 MHz
 
