@@ -3,6 +3,7 @@ import hmac
 import threading
 import time
 import os
+import sys
 import wave
 from pathlib import Path
 
@@ -46,6 +47,67 @@ def read_audio(clip):
 
 gate = Profiles(Path(os.environ["LOCALAPPDATA"]) / "PBLVoiceGateWeb")
 state = st.session_state
+
+
+def board_status():
+    try:
+        status, attempt, stamp = (gate.path.parent / "vio" / "status").read_text().split()
+        if abs(time.time() - int(stamp) / 1000) < 2:
+            return status, attempt
+    except (OSError, ValueError):
+        pass
+    return "offline", "-"
+
+
+@st.fragment(run_every=1)
+def board_login():
+    status, attempt = board_status()
+    if status == "offline":
+        st.info("Waiting for Vivado. Run lock_start in the Tcl Console.")
+        return
+    if status == "unlocked":
+        st.success("Unlocked")
+        st.caption("Hold all four buttons to reset.")
+        return
+    if status != "ready" or not attempt.isdecimal():
+        if state.get("denial"):
+            st.error(state.denial)
+        st.info("Enter the PIN on the board.")
+        return
+    state.pop("denial", None)
+    names = gate.names()
+    if not names:
+        st.info("Create a profile in the laptop app first.")
+        return
+    name = st.selectbox("Profile", names)
+    clip = st.audio_input("Record your phrase", sample_rate=RATE, key=f"{attempt}-{name}")
+    if st.button("Unlock", disabled=clip is None, type="primary"):
+        try:
+            with st.spinner("Checking voice…"):
+                result = gate.verify_voice(name, read_audio(clip))
+            if board_status() != ("ready", attempt):
+                st.error("The PIN session ended. Try again.")
+                return
+            reply = gate.path.parent / "vio" / f"{attempt}.result"
+            # Publish a complete decision for this PIN attempt only.
+            temp = reply.with_suffix(f".{os.urandom(8).hex()}.tmp")
+            temp.write_text("1" if result.passed else "0")
+            try:
+                temp.rename(reply)
+            finally:
+                temp.unlink(missing_ok=True)
+            if not result.passed:
+                state.denial = result.reason
+            st.info("Waiting for the board.")
+        except (ValueError, wave.Error, OSError) as exc:
+            st.error(str(exc))
+
+
+if "--board" in sys.argv:
+    board_login()
+    st.stop()
+
+
 def phrase_editor(profile):
     with st.expander("Change phrase"):
         answer = st.text_input("New spoken phrase", max_chars=100, key=f"new_phrase_{profile}")
