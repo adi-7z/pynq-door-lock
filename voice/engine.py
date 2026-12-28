@@ -19,6 +19,8 @@ class SpeakerResult:
 
 
 class SpeakerVerifier:
+    threshold = THRESHOLD
+
     def verify_speaker(self, reference, audio):
         """Compare an enrolled embedding with 16 kHz mono float32 audio."""
         similarity = float(reference @ self.embedding(audio))

@@ -24,3 +24,8 @@ vivado*.log
 *.vvp
 *vcd
 sim
+# Board secrets
+profile.key
+key.pem
+cert.pem
+.lock-data/

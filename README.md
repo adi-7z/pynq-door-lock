@@ -32,3 +32,7 @@ lock_start
 For a manual demo, stop the bridge and run `lock_voice 1` or `lock_voice 0` when `voice_ready` is high.
 
 [Verilog FSM](fpga/pin_lock.v) | [Web app](voice/web_app.py) | [ARM integration notes](fpga/arm-feasibility.md)
+
+## ARM + FPGA prototype
+
+See [ARM setup and tests](arm/README.md) for the separate AXI build, JTAG/NFS boot and phone enrollment. Hardware validation is pending.
