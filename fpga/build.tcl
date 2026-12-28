@@ -1,7 +1,7 @@
 set src [file dirname [file normalize [info script]]]
 set out [file join $src build]
 create_project -force door_lock $out -part xc7z020clg400-1
-add_files [list [file join $src pin_lock.v] [file join $src pynq_z2_top.v]]
+add_files [list [file join $src buttons.v] [file join $src pin_lock.v] [file join $src pynq_z2_top.v]]
 add_files -fileset constrs_1 [file join $src pynq_z2.xdc]
 add_files -fileset sim_1 [file join $src tb_pin_lock.v]
 set_property top pynq_z2_top [get_filesets sources_1]

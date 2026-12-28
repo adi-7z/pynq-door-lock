@@ -17,6 +17,33 @@ module pin_lock #(
     output wire [3:0] led,
     output wire voice_ready
 );
+    localparam [3:0] LENGTH = PIN_DIGITS;
+    lock_core #(.PIN_DIGITS(PIN_DIGITS), .CLOCK_HZ(CLOCK_HZ),
+        .ENTRY_MS(ENTRY_MS), .ERROR_MS(ERROR_MS), .SUCCESS_MS(SUCCESS_MS))
+        core(PIN_CODE, LENGTH, clk, auth_reset, digit, enter, voice_verified,
+             voice_valid, pin_verified, unlock, led, voice_ready);
+endmodule
+
+module lock_core #(
+    parameter integer PIN_DIGITS = 4,
+    parameter integer CLOCK_HZ = 125_000_000,         // Multiple of 1000
+    parameter integer ENTRY_MS = 1500,
+    parameter integer ERROR_MS = 300,
+    parameter integer SUCCESS_MS = 1000
+) (
+    input wire [2*PIN_DIGITS-1:0] code,
+    input wire [3:0] length,
+    input wire clk,
+    input wire auth_reset,
+    input wire [1:0] digit,
+    input wire enter,
+    input wire voice_verified,
+    input wire voice_valid,
+    output wire pin_verified,
+    output wire unlock,
+    output wire [3:0] led,
+    output wire voice_ready
+);
     localparam integer ENTRY_TICKS = (CLOCK_HZ / 1000) * ENTRY_MS;
     localparam integer ERROR_TICKS = (CLOCK_HZ / 1000) * ERROR_MS;
     localparam integer SUCCESS_TICKS = (CLOCK_HZ / 1000) * SUCCESS_MS;
@@ -66,7 +93,7 @@ module pin_lock #(
                         ticks <= 0;
                         flash_phase <= 0;
                         voice_armed <= 0;
-                        if (!too_many_digits && digit_count == PIN_DIGITS && entered_pin == PIN_CODE)
+                        if (!too_many_digits && digit_count == length && entered_pin == code)
                             state <= PIN_ACCEPTED;
                         else
                             state <= WRONG_PIN;

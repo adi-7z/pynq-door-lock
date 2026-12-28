@@ -68,7 +68,7 @@ def vosk_model():
     return Model(str(Path(__file__).parent / "models/vosk-model-small-en-us-0.15"))
 
 
-def check_answer(audio, expected):
+def check_answer(audio, expected, *, allow_whisper=True):
     from vosk import KaldiRecognizer
     recognizer = KaldiRecognizer(vosk_model(), RATE)
     audio = audio - np.mean(audio)
@@ -89,7 +89,7 @@ def check_answer(audio, expected):
     if heard and heard.split() and ["blue" if w == "blew" else w for w in heard.split()] == [
             "blue" if w == "blew" else w for w in expected.split()]:
         return
-    if WHISPER_DIR.is_dir() and float(np.max(np.abs(audio))) > 0.00015:
+    if allow_whisper and WHISPER_DIR.is_dir() and float(np.max(np.abs(audio))) > 0.00015:
         transcript = whisper_transcript(np.clip(audio * gain, -1, 1))
         if transcript == expected:
             return

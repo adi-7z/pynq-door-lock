@@ -20,3 +20,7 @@ Source `fpga/vio_demo.tcl` after programming. The four onboard buttons enter dig
 VIO supplies only the voice result. In the dashboard, `probe_out0` is `voice_verified` and `probe_out1` is `voice_valid`; `probe_in0` is `pin_verified`, `probe_in1` is `voice_ready`, `probe_in2` is `unlock`, and `probe_in3` shows the LEDs. A wrong PIN makes all four LEDs flash three times. A correct PIN lights them for one second; when `probe_in1` (`voice_ready`) goes high, run `lock_voice 1` for voice pass or `lock_voice 0` for voice fail. The helper first clears `voice_valid`, then sends the result and a valid pulse. Check that `probe_in2` (`unlock`) goes high after a pass. To repeat, press all four buttons together.
 
 [Verilog FSM](fpga/pin_lock.v) | [Web app](voice/web_app.py) | [ARM integration notes](fpga/arm-feasibility.md)
+
+## ARM + FPGA prototype
+
+See [ARM setup and tests](arm/README.md) for the separate AXI build, JTAG/NFS boot and phone enrollment. Hardware validation is pending.
