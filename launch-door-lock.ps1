@@ -2,10 +2,8 @@ $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
 $python = "$env:LOCALAPPDATA\PBLTools\door-lock-web\Scripts\python.exe"
-$ngrok = "$env:LOCALAPPDATA\ngrok\ngrok.exe"
 $localUrl = 'http://127.0.0.1:8517'
 $server = $null
-$tunnel = $null
 
 function Test-DoorLock {
     try {
@@ -13,18 +11,15 @@ function Test-DoorLock {
     } catch { $false }
 }
 
-function Get-DoorLockTunnel {
-    try {
-        $info = Invoke-RestMethod 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 2
-        $info.tunnels | Where-Object {
-            $_.public_url -like 'https://*' -and $_.config.addr -match '^(https?://)?(127\.0\.0\.1|localhost):8517/?$'
-        } | Select-Object -First 1 -ExpandProperty public_url
-    } catch {}
-}
-
 try {
     if (!(Test-DoorLock)) {
-        if (!(Test-Path -LiteralPath $python)) { throw "Python environment missing. See README.md." }
+        if (!(Test-Path -LiteralPath $python)) { throw "Python environment missing. Run Setup Door Lock.bat first." }
+        & $python -c "import cryptography, serial" 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'Installing UART bridge dependencies...'
+            & $python -m pip install "cryptography>=42.0.0" "pyserial==3.5"
+            if ($LASTEXITCODE -ne 0) { throw "Could not install pyserial/cryptography. Run Setup Door Lock.bat." }
+        }
         Write-Host 'Starting Door Lock...'
         $server = Start-Process -FilePath $python -ArgumentList @(
             '-B', '-m', 'streamlit', 'run', 'voice/web_app.py',
@@ -40,35 +35,15 @@ try {
     }
 
     Write-Host "Local: $localUrl"
-    try {
-        $publicUrl = Get-DoorLockTunnel
-        if (!$publicUrl) {
-            if (!(Test-Path -LiteralPath $ngrok)) { throw 'ngrok is missing. See README.md.' }
-            Write-Host 'Connecting ngrok...'
-            $tunnel = Start-Process -FilePath $ngrok -ArgumentList @(
-                'http', $localUrl, '--inspect=false', '--log=stdout', '--log-level=error'
-            ) -NoNewWindow -PassThru
-            for ($i = 0; $i -lt 30 -and !$publicUrl; $i++) {
-                if ($tunnel.HasExited) { throw 'ngrok stopped. Check the error above and your ngrok authentication.' }
-                Start-Sleep -Milliseconds 500
-                $publicUrl = Get-DoorLockTunnel
-            }
-            if (!$publicUrl) { throw 'ngrok did not return a public URL.' }
-        }
-        Write-Host "Share: $publicUrl" -ForegroundColor Green
-    } catch {
-        Write-Warning $_.Exception.Message
-        Write-Host 'You can still present using the local link.'
-    }
+    Write-Host 'Phone access (optional): run "ngrok http 8517" manually.'
+    Write-Host 'FPGA tip: With PYNQ-Z2 connected in JTAG mode, run .\arm\board.ps1 Bridge before connecting in the app.'
     Start-Process $localUrl
     [void](Read-Host 'Keep this window open. Press Enter here to stop this launcher')
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
     exit 1
 } finally {
-    foreach ($process in @($tunnel, $server)) {
-        if ($process -and !$process.HasExited) {
-            & taskkill.exe /PID $process.Id /T /F | Out-Null
-        }
+    if ($server -and !$server.HasExited) {
+        & taskkill.exe /PID $server.Id /T /F | Out-Null
     }
 }

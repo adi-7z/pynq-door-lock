@@ -3,30 +3,22 @@ connect
 puts [jtag targets]
 puts [targets]
 if {![llength $argv]} {disconnect; exit}
-if {[llength $argv] != 2 || [lindex $argv 0] ni {test cpu linux}} {
-    error "Usage: xsdb jtag.tcl test|cpu|linux <build-directory>"
+if {[llength $argv] != 2 || [lindex $argv 0] ni {bridge test cpu}} {
+    error "Usage: xsdb jtag.tcl bridge|test|cpu <build-directory>"
 }
+set mode [lindex $argv 0]
 set dir [file normalize [lindex $argv 1]]
 set bit [file join $dir door.bit]
 set init [file join $dir ps7_init.tcl]
 foreach path [list $bit $init] {
     if {![file isfile $path]} {error "Missing $path"}
 }
-set boot [expr {[lindex $argv 0] eq "linux"}]
-set cpu [expr {[lindex $argv 0] eq "cpu"}]
-set elf [file join $dir axis.elf]
-if {$cpu && ![file isfile $elf]} {error "Missing $elf"}
-if {$boot} {
-    set kernel [file join $dir zImage]
-    set dtb [file join $dir door.dtb]
-    foreach {path offset magic limit} [list $kernel 36 18286f01 0x06000000 $dtb 0 d00dfeed 0x200000] {
-        if {![file isfile $path] || [file size $path] > $limit} {error "Missing or oversized $path"}
-        set fd [open $path rb]
-        seek $fd $offset
-        set actual [binary encode hex [read $fd 4]]
-        close $fd
-        if {$actual ne $magic} {error "Invalid file header in $path"}
-    }
+if {$mode eq "bridge"} {
+    set elf [file join $dir uart_bridge.elf]
+    if {![file isfile $elf]} {error "Missing $elf"}
+} elseif {$mode eq "cpu"} {
+    set elf [file join $dir axis.elf]
+    if {![file isfile $elf]} {error "Missing $elf"}
 }
 if {[llength [jtag targets -target-properties -filter {name =~ "xc7z020*"}]] != 1} {
     error "Connect exactly one XC7Z020 board"
@@ -40,7 +32,37 @@ fpga -file $bit
 source $init
 ps7_init
 ps7_post_config
-if {$cpu} {
+
+if {$mode eq "bridge"} {
+    set mailbox 0x03000000
+    set rc [catch {
+        dow $elf
+        mwr -force $mailbox 0
+        rwr cpsr 0xd3
+        rwr pc 0x02000000
+        con
+        set deadline [expr {[clock seconds] + 5}]
+        while {1} {
+            after 100
+            set magic [mrd -force -value $mailbox]
+            if {$magic == 0x42524447} break
+            if {[clock seconds] >= $deadline} {
+                error "Cortex-A9 UART bridge did not report ready (mailbox=$magic)"
+            }
+        }
+    } msg]
+    if {$rc} {
+        catch {stop}
+        catch {mwr -force 0x41200000 0}
+        catch {disconnect}
+        error $msg
+    }
+    puts "PASS Cortex-A9 UART-to-AXI bridge active (115200 8N1)."
+    disconnect
+    exit
+}
+
+if {$mode eq "cpu"} {
     # Only the A9 writes the AXI GPIO during the test. Poll its DDR mailbox.
     set mailbox 0x03000000
     set rc [catch {
@@ -79,21 +101,7 @@ if {$cpu} {
     disconnect
     exit
 }
-if {$boot} {
-    # Place the compressed kernel above its decompression area and the DTB
-    # above the kernel. Both are within the 512 MiB DDR window.
-    dow -data $kernel 0x04000000
-    dow -data $dtb 0x0c000000
-    rwr cpsr 0xd3
-    rwr r0 0
-    rwr r1 0xffffffff
-    rwr r2 0x0c000000
-    rwr pc 0x04000000
-    con
-    puts "Started CPU0. Verify Linux on UART0 at 115200 8N1."
-    disconnect
-    exit
-}
+
 # The board runner checks the HWH base before this test. Scope XSDB's
 # per-operation override to GPIO channel 1 writes and channel 2 reads.
 proc lock_write {word} {mwr -force 0x41200000 $word}

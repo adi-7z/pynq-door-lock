@@ -9,6 +9,7 @@ voice/models/
 *.sqlite*
 *.wav
 admin.hash
+pin.key
 .env
 .env.*
 .streamlit/secrets.toml
@@ -24,8 +25,3 @@ vivado*.log
 *.vvp
 *vcd
 sim
-# Board secrets
-profile.key
-key.pem
-cert.pem
-.lock-data/

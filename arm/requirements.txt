@@ -1,5 +1,0 @@
-# Install distro NumPy and cryptography first if ARM wheels are unavailable.
-numpy>=1.21
-cryptography>=3.4
-sherpa-onnx==2.0.3
-webrtcvad-wheels==2.0.14.post1

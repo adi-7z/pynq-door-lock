@@ -1,26 +1,55 @@
-# PYNQ-Z2 Door Lock
+# PYNQ-Z2 Smart Door Lock
 
-ADDC lab project. The Verilog FSM checks a four-digit PIN using digits 0–3 and drives the board LEDs. The laptop app checks a PIN and a saved voice phrase. For the board demo, VIO supplies the voice result.
+Two-factor smart door lock combining a **125 MHz Verilog PIN sequence detector** in PYNQ-Z2 Programmable Logic (PL) with **offline AI speaker and phrase verification** (CAM++ + Vosk + Whisper) in Streamlit, linked live over USB-UART through a **bare-metal ARM Cortex-A9 UART-to-AXI bridge**.
 
-## Laptop demo
+---
 
-On 64-bit Windows 10/11, unzip the repo and double-click **Setup Door Lock.bat**. The first run downloads Python and the voice models. Use **Launch Door Lock.bat** after that. For a share link, choose ngrok during setup and enter your authtoken.
+## 1. Setup (One-Time on Windows 10/11)
 
-Create a profile in the app to try voice sign-in. The password for **Edit** is `1234`.
+Double-click **Setup Door Lock.bat**. It installs a local Python 3.11 runtime, downloads the offline voice models (CAM++, Vosk Small, Whisper Base INT8), and optionally configures **ngrok** so you can open the app on your phone over HTTPS.
 
-## FPGA demo
+- Default Administrator password in **Edit**: `1234`
 
-From the repo folder in Vivado's Tcl Console, run `source fpga/build.tcl`. From another folder, use the full path in braces. The project is saved as `fpga/build/door_lock.xpr`.
+---
 
-- **Laptop only:** Run Behavioral Simulation with `tb_pin_lock` as the top. Enter `run all` and look for `PASS`.
-- **On the board:** Connect PROG-UART. In Hardware Manager, use **Open Target > Auto Connect > Program Device**. Load `pynq_z2_top.bit` and `debug_nets.ltx` from `fpga/build/door_lock.runs/impl_1/`. Add the probes to the VIO dashboard.
+## 2. Full Hardware + Phone/Laptop Demo (UART ↔ Cortex-A9 ↔ AXI ↔ PL)
 
-Source `fpga/vio_demo.tcl` after programming. The four onboard buttons enter digits directly: BTN0=0, BTN1=1, BTN2=2, and BTN3=3. Press the buttons for `0123` to try a wrong PIN, or `0122` for the correct PIN. The FPGA debounces each button and treats each press as one digit. Press all four buttons together to reset the lock.
+1. Connect the PYNQ-Z2 via the **PROG-UART** Micro-USB cable (jumper in **JTAG** mode) and power it on.
+2. In PowerShell from the repo root, program `door.bit` and start the bare-metal Cortex-A9 bridge:
+   ```powershell
+   .\arm\board.ps1 Bridge
+   ```
+   XSDB loads the FPGA bitstream, initializes PS7 (`UART0` at `115200 8N1` and `M_AXI_GP0` at `0x41200000`), starts `uart_bridge.elf` on Cortex-A9 Core 0, and disconnects cleanly.
+3. Double-click **Launch Door Lock.bat** (opens `http://127.0.0.1:8517` locally; for phone access, run `ngrok http 8517` manually in a separate terminal).
+4. In the app, expand **PYNQ-Z2 Bridge** and click **Connect PYNQ-Z2** (auto-detects the board's COM port).
+5. **Two-Factor Unlock & Live PIN Updates:**
+   - Select a profile — its 4–8 digit PIN (digits `0`–`3`) is written immediately over UART → Cortex-A9 → AXI GPIO (`0x41200000`).
+   - Enter the PIN on physical buttons **`BTN0`–`BTN3`** (`BTN0=0`, `BTN1=1`, `BTN2=2`, `BTN3=3`). Wait 1.5 s after the last digit:
+     - **Wrong PIN:** All four LEDs flash 3×.
+     - **Correct PIN:** All four LEDs light for 1 s and `voice_ready` goes high on the website.
+   - Record your saved phrase on your phone/laptop and tap **Unlock**. The voice verdict and 9-bit attempt tag are sent over UART → AXI to transition the PL FSM to `UNLOCKED`.
+   - Use **Change PIN** (while unlocked or under **Edit**) to update a user's 4–8 digit PIN live without reprogramming the FPGA.
+   - Tap **Lock** in the app—or press **all four board buttons together**—to relock.
 
-VIO supplies only the voice result. In the dashboard, `probe_out0` is `voice_verified` and `probe_out1` is `voice_valid`; `probe_in0` is `pin_verified`, `probe_in1` is `voice_ready`, `probe_in2` is `unlock`, and `probe_in3` shows the LEDs. A wrong PIN makes all four LEDs flash three times. A correct PIN lights them for one second; when `probe_in1` (`voice_ready`) goes high, run `lock_voice 1` for voice pass or `lock_voice 0` for voice fail. The helper first clears `voice_valid`, then sends the result and a valid pulse. Check that `probe_in2` (`unlock`) goes high after a pass. To repeat, press all four buttons together.
+*(Without the board plugged in, leave **PYNQ-Z2 Bridge** disconnected to test enrollment, PIN changes, and voice verification using the on-screen keypad.)*
 
-[Verilog FSM](fpga/pin_lock.v) | [Web app](voice/web_app.py) | [ARM integration notes](fpga/arm-feasibility.md)
+---
 
-## ARM + FPGA prototype
+## 3. Standalone VIO FPGA Check (Verify PL Independently)
 
-See [ARM setup and tests](arm/README.md) for the separate AXI build, JTAG/NFS boot and phone enrollment. Hardware validation is pending.
+The original Vivado Virtual Input/Output (VIO) flow is kept intact to test the PL FSM without UART or Python:
+
+1. In Vivado's Tcl Console from the repo root, run `source fpga/build.tcl` (creates `fpga/build/door_lock.xpr` and builds `pynq_z2_top.bit` + `debug_nets.ltx`).
+2. Program the board in Vivado Hardware Manager and run `source fpga/vio_demo.tcl`.
+3. Press `0123` (wrong PIN → LEDs flash 3×) or `0122` (correct PIN → LEDs light 1 s, `probe_in1` / `voice_ready` goes high).
+4. Run `lock_voice 1` (accept) or `lock_voice 0` (reject) in Tcl and watch `probe_in2` (`unlock`). Press all four buttons together to reset.
+
+---
+
+## Project Layout
+
+- [fpga/pin_lock.v](fpga/pin_lock.v) & [fpga/buttons.v](fpga/buttons.v) — 6-state PIN sequence detector FSM and 10 ms button synchronizer/debouncer
+- [fpga/arm_lock.v](fpga/arm_lock.v) & [fpga/door_top.v](fpga/door_top.v) — AXI GPIO session wrapper (4–8 digit dynamic PINs, 9-bit attempt tag, 30 s timeout)
+- [fpga/pynq_z2_top.v](fpga/pynq_z2_top.v) & [fpga/vio_demo.tcl](fpga/vio_demo.tcl) — Standalone VIO hardware verification wrapper
+- [arm/uart_bridge.S](arm/uart_bridge.S), [arm/board.ps1](arm/board.ps1), [arm/jtag.tcl](arm/jtag.tcl) — Bare-metal Cortex-A9 UART0 ↔ AXI GPIO bridge and JTAG loader ([details](arm/README.md))
+- [voice/web_app.py](voice/web_app.py), [voice/uart_bridge.py](voice/uart_bridge.py), [voice/profiles.py](voice/profiles.py), [voice/engine.py](voice/engine.py) — Streamlit UI, serial client, encrypted PIN/profile store, and offline AI voice engine
