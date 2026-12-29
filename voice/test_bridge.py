@@ -10,10 +10,13 @@ from pathlib import Path
 
 import numpy as np
 
-# Allow running without sherpa_onnx/webrtcvad installed in minimal CI/test Python environments.
+# Allow running without optional runtime packages installed in minimal test environments.
 for optional_mod in ("sherpa_onnx", "webrtcvad"):
     if optional_mod not in sys.modules:
-        sys.modules[optional_mod] = SimpleNamespace()
+        try:
+            __import__(optional_mod)
+        except ImportError:
+            sys.modules[optional_mod] = SimpleNamespace()
 
 from profiles import Profiles, pin_hash, validate_pin
 from uart_bridge import HardwareStatus, UartBridge, encode_pin_config

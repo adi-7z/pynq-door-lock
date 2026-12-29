@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import html
 import os
 from pathlib import Path
 import threading
@@ -9,7 +10,8 @@ import wave
 import numpy as np
 import streamlit as st
 
-from profiles import Profiles, RATE, challenge, validate_pin
+from engine import ENSEMBLE_THRESHOLD, SINGLE_MODEL_THRESHOLD
+from profiles import MAX_VOICE_SAMPLES, Profiles, RATE, VoiceResult, challenge, validate_pin
 from uart_bridge import HardwareStatus, UartBridge, available_ports
 
 st.set_page_config(page_title="Door Lock", page_icon=":material/lock:")
@@ -92,6 +94,31 @@ def render_pl_signals(hw: HardwareStatus, headline: str):
     )
 
 
+def render_voice_telemetry(report: VoiceResult | None):
+    if report is None or report.speaker_similarity is None:
+        return
+    pct = max(0, min(100, int(round(report.speaker_similarity * 100))))
+    cutoff = ENSEMBLE_THRESHOLD if len(report.model_scores) >= 2 else SINGLE_MODEL_THRESHOLD
+    parts = []
+    if report.model_scores:
+        names = {"campplus": "CAM++", "titanet": "TitaNet"}
+        breakdown = " · ".join(f"{names.get(k, k)} {v:.2f}" for k, v in report.model_scores.items())
+        parts.append(f"<span>{html.escape(breakdown)} (cutoff {cutoff:.2f})</span>")
+    if report.transcript:
+        parts.append(f'<span>Heard: “{html.escape(report.transcript)}”</span>')
+    if report.speech_seconds:
+        parts.append(f"<span>Speech: {report.speech_seconds:.1f}s</span>")
+    if report.snr_db is not None:
+        parts.append(f"<span>SNR: {report.snr_db:.0f} dB</span>")
+    status_label = "Verified" if report.passed else "Rejected"
+    st.html(
+        f"""<div class="pl-card">
+        <div><strong>Voice Score ({status_label}): {pct}%</strong> ({report.speaker_similarity:.2f})</div>
+        <div class="pl-signals">{"".join(parts)}</div>
+        </div>"""
+    )
+
+
 def board_connection_panel():
     label = (
         f"PYNQ-Z2 Bridge · Connected ({bridge.port_name})"
@@ -150,6 +177,34 @@ def phrase_editor(profile):
                     profile, PHRASE_PROMPT, normalize_phrase(answer), read_audio(sample), read_audio(repeat)
                 )
                 st.success("Saved")
+            except (ValueError, wave.Error) as exc:
+                st.error(str(exc))
+
+
+def voice_calibration_editor(profile):
+    count = gate.sample_count(profile)
+    with st.expander(f"Add extra voice sample ({count} / {MAX_VOICE_SAMPLES} saved)"):
+        msg_key = f"cal_msg_{profile}"
+        saved_msg = state.pop(msg_key, None)
+        if saved_msg:
+            st.success(saved_msg)
+        st.caption(
+            "Record your phrase on another microphone (such as your phone over ngrok) to improve cross-device accuracy."
+        )
+        extra_clip = st.audio_input(
+            "Record an extra voice sample",
+            sample_rate=RATE,
+            key=f"cal_audio_{profile}_{count}",
+        )
+        if st.button(
+            "Save extra sample",
+            key=f"save_cal_{profile}",
+            disabled=extra_clip is None or count >= MAX_VOICE_SAMPLES,
+        ):
+            try:
+                res = gate.add_voice_sample(profile, read_audio(extra_clip))
+                state[msg_key] = f"Added sample ({res.speaker_similarity:.2f} match). Total: {gate.sample_count(profile)} / {MAX_VOICE_SAMPLES}."
+                st.rerun()
             except (ValueError, wave.Error) as exc:
                 st.error(str(exc))
 
@@ -330,10 +385,12 @@ if state.get("editing"):
 if state.get("unlocked"):
     st.success("Unlocked")
     st.text(state.unlocked)
+    render_voice_telemetry(state.get("last_voice_report"))
     if bridge.connected and state.get("hw_unlocked"):
         poll_board_unlocked()
     pin_editor(state.unlocked, scope="unlocked")
     phrase_editor(state.unlocked)
+    voice_calibration_editor(state.unlocked)
     if st.button("Lock"):
         if bridge.connected:
             try:
@@ -369,6 +426,7 @@ else:
 if state.get("context") != (mode, name):
     state.context = (mode, name)
     state.pin = ""
+    state.pop("last_voice_report", None)
     state.take = state.get("take", 0) + 1
 
 
@@ -442,6 +500,7 @@ if st.button(
                     st.rerun()
             else:
                 result = gate.verify_voice(name, audio)
+                state.last_voice_report = result
                 if use_hardware_pin:
                     ok = bridge.finish(attempt_tag, result.passed)
                     if not result.passed:
@@ -456,3 +515,4 @@ if st.button(
         st.rerun()
     except (ValueError, RuntimeError, wave.Error) as exc:
         st.error(str(exc))
+        render_voice_telemetry(state.get("last_voice_report"))

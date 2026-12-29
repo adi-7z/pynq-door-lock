@@ -14,6 +14,24 @@ function Fetch($url, $file) {
     if ($LASTEXITCODE) { throw "Download failed: $url" }
 }
 
+function Install-ModelFile($name, $url, $sha256 = $null, $minBytes = 1024) {
+    $dest = Join-Path $models $name
+    $valid = (Test-Path -LiteralPath $dest -PathType Leaf) -and ((Get-Item -LiteralPath $dest).Length -ge $minBytes)
+    if ($valid -and $sha256) {
+        $valid = (Get-FileHash -LiteralPath $dest).Hash -eq $sha256
+    }
+    if ($valid) { return }
+    $tmp = Join-Path $stage $name
+    Fetch $url $tmp
+    if ((Get-Item -LiteralPath $tmp).Length -lt $minBytes) {
+        throw "Downloaded file $name is unexpectedly small."
+    }
+    if ($sha256 -and (Get-FileHash -LiteralPath $tmp).Hash -ne $sha256) {
+        throw "Checksum failed for $name"
+    }
+    Move-Item -LiteralPath $tmp -Destination $dest -Force
+}
+
 function Install-ArchiveModel($name, $url, $required) {
     $dest = Join-Path $models $name
     $missing = @($required | Where-Object { !(Test-Path -LiteralPath (Join-Path $dest $_) -PathType Leaf) })
@@ -46,17 +64,24 @@ try {
     & $python -m pip install -r requirements.txt
     if ($LASTEXITCODE) { throw 'Python package installation failed.' }
 
-    $speaker = '3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx'
-    $digest = '98DAF9BCF1C8ABF3DB374FEC4C27A5EDA7C58705BB3F180D057B085A72A88BB5'
-    if (!(Test-Path "$models\$speaker") -or (Get-FileHash "$models\$speaker").Hash -ne $digest) {
-        Fetch "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/$speaker" "$stage\$speaker"
-        if ((Get-FileHash "$stage\$speaker").Hash -ne $digest) { throw 'Speaker model checksum failed.' }
-        Move-Item "$stage\$speaker" "$models\$speaker" -Force
-    }
-    $vosk = 'vosk-model-small-en-us-0.15'
-    Install-ArchiveModel $vosk "https://alphacephei.com/vosk/models/$vosk.zip" @('am/final.mdl','graph/HCLr.fst','graph/Gr.fst','conf/model.conf','ivector/final.ie')
-    $whisper = 'sherpa-onnx-whisper-base.en'
-    Install-ArchiveModel $whisper "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$whisper.tar.bz2" @('base.en-encoder.int8.onnx','base.en-decoder.int8.onnx','base.en-tokens.txt')
+    # Tier B offline voice stack: GTCRN denoiser, Silero VAD, CAM++ & NeMo TitaNet-Large, Whisper small.en INT8.
+    Install-ModelFile '3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx' `
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx' `
+        '98DAF9BCF1C8ABF3DB374FEC4C27A5EDA7C58705BB3F180D057B085A72A88BB5'
+    Install-ModelFile 'nemo_en_titanet_large.onnx' `
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/nemo_en_titanet_large.onnx' `
+        $null 10000000
+    Install-ModelFile 'gtcrn_simple.onnx' `
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/gtcrn_simple.onnx' `
+        $null 100000
+    Install-ModelFile 'silero_vad.onnx' `
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx' `
+        $null 500000
+
+    $whisperSmall = 'sherpa-onnx-whisper-small.en'
+    Install-ArchiveModel $whisperSmall `
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$whisperSmall.tar.bz2" `
+        @('small.en-encoder.int8.onnx','small.en-decoder.int8.onnx','small.en-tokens.txt')
 
     $ngrokDir = "$env:LOCALAPPDATA\ngrok"
     if (!(Test-Path "$ngrokDir\ngrok.exe") -and (Read-Host 'Set up an ngrok share link? [y/N]') -eq 'y') {

@@ -1,7 +1,7 @@
 # Quick Run & Demo Guide
 
 ## 1. One-Time Setup
-Double-click **Setup Door Lock.bat** (installs Python env, offline voice models, and optional ngrok).  
+Double-click **Setup Door Lock.bat** (installs Python env, offline voice models — GTCRN, Silero VAD, CAM++, TitaNet-Large, Whisper `small.en` — and optional ngrok).  
 Default **Edit** admin password: `1234`.
 
 ## 2. Start Board Bridge (PYNQ-Z2)

@@ -1,12 +1,12 @@
 # PYNQ-Z2 Smart Door Lock
 
-Two-factor smart door lock combining a **125 MHz Verilog PIN sequence detector** in PYNQ-Z2 Programmable Logic (PL) with **offline AI speaker and phrase verification** (CAM++ + Vosk + Whisper) in Streamlit, linked live over USB-UART through a **bare-metal ARM Cortex-A9 UART-to-AXI bridge**.
+Two-factor smart door lock combining a **125 MHz Verilog PIN sequence detector** in PYNQ-Z2 Programmable Logic (PL) with an **offline laptop AI voice pipeline** (**GTCRN** neural denoiser + **Silero VAD** + **CAM++ & NeMo TitaNet-Large** speaker ensemble + **Whisper `small.en` INT8** phrase verification) in Streamlit, linked live over USB-UART through a **bare-metal ARM Cortex-A9 UART-to-AXI bridge**.
 
 ---
 
 ## 1. Setup (One-Time on Windows 10/11)
 
-Double-click **Setup Door Lock.bat**. It installs a local Python 3.11 runtime, downloads the offline voice models (CAM++, Vosk Small, Whisper Base INT8), and optionally configures **ngrok** so you can open the app on your phone over HTTPS.
+Double-click **Setup Door Lock.bat**. It installs a local Python 3.11 runtime, downloads the offline voice models (GTCRN, Silero VAD, CAM++, NeMo TitaNet-Large, Whisper `small.en` INT8), and optionally configures **ngrok** so you can open the app on your phone over HTTPS.
 
 - Default Administrator password in **Edit**: `1234`
 
@@ -27,8 +27,8 @@ Double-click **Setup Door Lock.bat**. It installs a local Python 3.11 runtime, d
    - Enter the PIN on physical buttons **`BTN0`–`BTN3`** (`BTN0=0`, `BTN1=1`, `BTN2=2`, `BTN3=3`). Wait 1.5 s after the last digit:
      - **Wrong PIN:** All four LEDs flash 3×.
      - **Correct PIN:** All four LEDs light for 1 s and `voice_ready` goes high on the website.
-   - Record your saved phrase on your phone/laptop and tap **Unlock**. The voice verdict and 9-bit attempt tag are sent over UART → AXI to transition the PL FSM to `UNLOCKED`.
-   - Use **Change PIN** (while unlocked or under **Edit**) to update a user's 4–8 digit PIN live without reprogramming the FPGA.
+   - Record your saved phrase on your phone/laptop and tap **Unlock**. The app displays the fused speaker match score, heard transcript, speech duration, and SNR, and sends the verdict and 9-bit attempt tag over UART → AXI to transition the PL FSM to `UNLOCKED`.
+   - Use **Change PIN** (while unlocked or under **Edit**) to update a user's 4–8 digit PIN live without reprogramming the FPGA, or **Add extra voice sample** while unlocked to calibrate an additional microphone (e.g., phone + laptop).
    - Tap **Lock** in the app—or press **all four board buttons together**—to relock.
 
 *(Without the board plugged in, leave **PYNQ-Z2 Bridge** disconnected to test enrollment, PIN changes, and voice verification using the on-screen keypad.)*
